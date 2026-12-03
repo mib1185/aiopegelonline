@@ -40,8 +40,7 @@ class PegelOnline:
                 if resp.status == 304:  # 304 = not modified
                     return cache_entry.result
 
-                if cache_entry.etag is None:
-                    cache_entry.etag = resp.headers.get("Etag")
+                cache_entry.etag = resp.headers.get("Etag")
 
                 result = json.loads(result)
                 cache_entry.result = result

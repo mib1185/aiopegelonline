@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from aiohttp import ClientError
+from yarl import URL
 
+from aiopegelonline.const import BASE_URL
 from aiopegelonline.exceptions import PegelonlineDataError
 from aiopegelonline.models import Station, StationMeasurements
+
+from .const import MOCK_STATION_DATA_DRESDEN
+
+MOCK_DRESDEN_UUID = MOCK_STATION_DATA_DRESDEN["uuid"]
+MOCK_DRESDEN_URL = f"{BASE_URL}/stations/{MOCK_DRESDEN_UUID}.json?prettyprint=false"
 
 
 async def test_get_all_stations(mock_pegelonline_with_data):
@@ -184,3 +193,57 @@ async def test_get_station_details_cached(mock_pegelonline_with_cached_data):
     assert station.longitude == 13.738831783620384
     assert station.latitude == 51.054459765598125
     assert station.water_name == "ELBE"
+
+
+async def test_etag_updated_from_latest_response(mock_aiointercept, mock_pegelonline):
+    """Test that the etag of the latest 200 response is sent with the next request."""
+    data_a = MOCK_STATION_DATA_DRESDEN
+    data_b = {**MOCK_STATION_DATA_DRESDEN, "km": 56.0}
+    mock_aiointercept.get(
+        MOCK_DRESDEN_URL, body=json.dumps(data_a), headers={"ETag": '"A"'}
+    )
+    mock_aiointercept.get(
+        MOCK_DRESDEN_URL, body=json.dumps(data_b), headers={"ETag": '"B"'}
+    )
+    mock_aiointercept.get(MOCK_DRESDEN_URL, status=304)
+
+    first = await mock_pegelonline.async_get_station_details(MOCK_DRESDEN_UUID)
+    second = await mock_pegelonline.async_get_station_details(MOCK_DRESDEN_UUID)
+    third = await mock_pegelonline.async_get_station_details(MOCK_DRESDEN_UUID)
+
+    requests = mock_aiointercept.requests[("GET", URL(MOCK_DRESDEN_URL))]
+    assert [req.headers.get("If-None-Match") for req in requests] == [
+        None,
+        '"A"',
+        '"B"',
+    ]
+    assert first.river_kilometer == 55.63
+    assert second.river_kilometer == 56.0
+    assert third.as_dict() == second.as_dict()
+
+
+async def test_etag_cleared_without_etag_header(mock_aiointercept, mock_pegelonline):
+    """Test that a 200 response without an etag clears the stored etag."""
+    mock_aiointercept.get(
+        MOCK_DRESDEN_URL,
+        body=json.dumps(MOCK_STATION_DATA_DRESDEN),
+        headers={"ETag": '"A"'},
+    )
+    mock_aiointercept.get(
+        MOCK_DRESDEN_URL, body=json.dumps({**MOCK_STATION_DATA_DRESDEN, "km": 56.0})
+    )
+    mock_aiointercept.get(
+        MOCK_DRESDEN_URL, body=json.dumps({**MOCK_STATION_DATA_DRESDEN, "km": 57.0})
+    )
+
+    await mock_pegelonline.async_get_station_details(MOCK_DRESDEN_UUID)
+    await mock_pegelonline.async_get_station_details(MOCK_DRESDEN_UUID)
+    third = await mock_pegelonline.async_get_station_details(MOCK_DRESDEN_UUID)
+
+    requests = mock_aiointercept.requests[("GET", URL(MOCK_DRESDEN_URL))]
+    assert [req.headers.get("If-None-Match") for req in requests] == [
+        None,
+        '"A"',
+        None,
+    ]
+    assert third.river_kilometer == 57.0
