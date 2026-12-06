@@ -1,24 +1,24 @@
 {
   "name": "aiopegelonline Dev",
-  "context": "..",
-  "dockerFile": "Dockerfile",
   "containerEnv": {
     "DEVCONTAINER": "1"
   },
   "remoteEnv": {
-    "PATH": "${containerWorkspaceFolder}/.venv/bin:${containerEnv:PATH}"
+    "PATH": "${containerWorkspaceFolder}/.venv/bin:${containerEnv:PATH}",
+    "CLAUDE_CONFIG_DIR": "${containerWorkspaceFolder}/.claude"
   },
   "runArgs": [
     "-e",
     "GIT_EDITOR=code --wait"
   ],
-  "updateContentCommand": "uv sync && uv run prek install",
   "customizations": {
     "vscode": {
       "extensions": [
+        "ms-python.python",
         "ms-python.black-formatter",
         "ms-python.vscode-pylance",
-        "ms-python.pylint"
+        "ms-python.pylint",
+        "Anthropic.claude-code"
       ],
       "settings": {
         "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
@@ -42,5 +42,9 @@
         "terminal.integrated.defaultProfile.linux": "zsh"
       }
     }
-  }
+  },
+  "build": {
+    "dockerfile": "Dockerfile"
+  },
+  "updateContentCommand": "uv sync && uv run prek install"
 }

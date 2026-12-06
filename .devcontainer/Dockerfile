@@ -1,5 +1,10 @@
-FROM mcr.microsoft.com/devcontainers/python:3.14
-COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /uvx /usr/local/bin/
+FROM ghcr.io/astral-sh/uv:0.13.7 AS uv
+FROM mcr.microsoft.com/devcontainers/base:trixie
 
-# Set the default shell to bash instead of sh
-ENV SHELL /bin/bash
+ARG PYTHON_VERSION=3.14
+
+COPY --from=uv /uv /uvx /usr/local/bin/
+
+USER vscode
+ENV PATH="/home/vscode/.local/bin:${PATH}"
+RUN uv python install "${PYTHON_VERSION}" --default --no-cache
