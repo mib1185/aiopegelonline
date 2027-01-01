@@ -29,9 +29,9 @@ classifiers = [
 dev = [
     "aiointercept==0.1.12",
     "black==26.10.1",
-    "mypy==2.4.1",
+    "mypy==2.5.0",
     "pre-commit-hooks==6.0.0",
-    "prek==0.6.0",
+    "prek==0.6.2",
     "pylint==4.1.5",
     "pytest-asyncio==1.5.0",
     "pytest-cov==7.1.0",
